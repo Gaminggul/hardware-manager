@@ -1,0 +1,27 @@
+services:
+  agent:
+    build: src/client
+    restart: unless-stopped
+    pid: "host"                  # allows psutil to see host processes
+    volumes:
+      - /proc:/proc:ro           # host CPU, memory, network stats
+      - /sys:/sys:ro             # temperatures, hardware info
+    ports:
+      - "${AGENT_PORT:-33333}:${AGENT_PORT:-33333}"
+    environment:
+      AGENT_PORT: ${AGENT_PORT:-33333}
+      AGENT_API_KEY: ${AGENT_API_KEY:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+
+  dashboard:
+    build: src/website
+    restart: unless-stopped
+    ports:
+      - "${DASHBOARD_PORT:-3000}:3000"
+    environment:
+      # The dashboard talks to the agent via the internal Docker network.
+      # Override AGENTS to add more servers (see .env.local.example).
+      AGENTS: >-
+        [{"id":"local","name":"This Server","url":"http://agent:33333","apiKey":"${AGENT_API_KEY:-}"}]
+    depends_on:
+      - agent
